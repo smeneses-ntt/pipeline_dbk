@@ -1,0 +1,342 @@
+# Project Constitution: ETL Lakehouse con Databricks
+ 
+**Version:** 1.0.0  
+**Ratified:** 2026-06-09  
+**Last Amended:** 2026-06-09  
+**Methodology:** SDD - Spec-Driven Development  
+**Project Objective:** Crear pipelines ETL declarativos sobre Databricks, desplegados mediante Bundles, siguiendo arquitectura medallion.
+ 
+## 1. Purpose
+ 
+Este proyecto construye y opera pipelines ETL/ELT en Databricks para transformar datos desde fuentes raw hasta productos analiticos gobernados. La solucion debe ser declarativa, versionada, observable, segura y reproducible entre entornos.
+ 
+La arquitectura objetivo es medallion:
+ 
+- **Bronze:** ingestion raw, trazable, historica y minimamente transformada.
+- **Silver:** datos validados, deduplicados, normalizados y listos para analisis tecnico.
+- **Gold:** productos de datos orientados a negocio, BI, reporting, ML o consumo operacional.
+ 
+## 2. Core Principles
+ 
+### I. Declarative Pipeline First
+ 
+Todo pipeline debe definirse de forma declarativa usando **Lakeflow Spark Declarative Pipelines** en Python o SQL. La logica imperativa solo se acepta cuando exista una razon tecnica clara y documentada en la spec.
+ 
+**Mandatos:**
+ 
+- Declarar tablas, vistas materializadas, streaming tables y flows como recursos versionados.
+- Evitar notebooks manuales como mecanismo principal de produccion.
+- Separar transformacion, configuracion y despliegue.
+- Mantener el codigo libre de constantes de entorno, catalogos fijos o rutas hardcodeadas.
+ 
+### II. Medallion As Data Contract
+ 
+Cada capa medallion tiene responsabilidades explicitas. No se puede mezclar semantica de capas para acelerar entregas.
+ 
+**Mandatos:**
+ 
+- Bronze conserva fidelidad de origen y metadatos de ingestion.
+- Silver aplica calidad, tipos, deduplicacion, reglas tecnicas y normalizacion.
+- Gold modela consumo de negocio, metricas, agregaciones y semantica de dominio.
+- Ningun dataset Gold puede depender directamente de una fuente raw salvo excepcion aprobada.
+ 
+### III. Data Quality Is Executable
+ 
+La calidad de datos debe vivir en codigo, expectations, reglas de cuarentena y checks de pipeline. No basta con documentar supuestos.
+ 
+**Mandatos:**
+ 
+- Toda spec debe incluir reglas de calidad, claves, nulos, duplicados, tipos y freshness.
+- Las reglas criticas deben fallar el pipeline o bloquear promocion.
+- Las reglas no criticas deben registrar metricas y/o enviar registros a cuarentena.
+- Toda excepcion de calidad debe tener owner, severidad y criterio de resolucion.
+ 
+### IV. Versioned Deployment By Default
+ 
+El despliegue se realiza con **Declarative Automation Bundles**, antes conocidos como **Databricks Asset Bundles (DABS)**. El estado productivo debe poder reconstruirse desde Git y la configuracion del bundle.
+ 
+**Mandatos:**
+ 
+- Cada recurso Databricks productivo debe estar definido en YAML o codigo versionado.
+- Todo cambio debe pasar por `databricks bundle validate`.
+- Los targets minimos son `dev`, `staging` y `prod`.
+- Produccion solo se despliega desde ramas o releases autorizadas.
+ 
+### V. Governance And Security By Design
+ 
+Gobernanza, permisos, linaje, privacidad y secretos se consideran requisitos funcionales, no tareas finales.
+ 
+**Mandatos:**
+ 
+- Usar Unity Catalog para catalogos, esquemas, permisos, linaje y clasificacion.
+- No almacenar secretos, tokens, hosts privados o credenciales en el repositorio.
+- Aplicar minimo privilegio por entorno, dominio y capa.
+- Identificar PII/sensitive data en la spec y reflejarlo en permisos y tags.
+ 
+### VI. Incremental, Observable, Recoverable
+ 
+Los pipelines deben ser incrementales cuando sea viable, medibles durante su ejecucion y recuperables ante fallos.
+ 
+**Mandatos:**
+ 
+- Definir modo de ingestion: batch, triggered incremental o continuous streaming.
+- Declarar watermarks cuando existan operaciones stateful o datos tardios.
+- Registrar metricas de volumen, freshness, errores, rejects y duracion.
+- Documentar estrategia de replay, backfill y recuperacion de checkpoints.
+ 
+### VII. Performance And Cost Are Acceptance Criteria
+ 
+Un pipeline correcto pero innecesariamente caro o lento no cumple la constitucion.
+ 
+**Mandatos:**
+ 
+- Cada spec debe declarar SLOs de latencia, frecuencia, volumen esperado y ventana de ejecucion.
+- Gold debe optimizarse para patrones reales de consulta.
+- Particionado, clustering, liquid clustering u otras optimizaciones deben justificarse por acceso y volumen.
+- La configuracion de compute debe ser parametrizable por target.
+ 
+### VIII. Specs Before Implementation
+ 
+Ninguna feature productiva se implementa sin spec aprobada. La spec es el contrato entre negocio, datos, plataforma y desarrollo.
+ 
+**Mandatos:**
+ 
+- Cada feature debe tener `spec.md`, `plan.md` y `tasks.md`.
+- La implementacion debe trazar cada tarea a un requisito de la spec.
+- Las decisiones tecnicas relevantes se documentan como ADR o en la seccion de decisiones del plan.
+- El pull request debe incluir evidencia de tests, validacion del bundle y checks de calidad.
+ 
+## 3. Technology Standards
+ 
+### Required Stack
+ 
+- **Databricks Data Intelligence Platform**
+- **Lakeflow Spark Declarative Pipelines** para pipelines batch y streaming en Python o SQL.
+- **Apache Spark / PySpark** como motor de procesamiento.
+- **Delta Lake** como formato principal para tablas gestionadas.
+- **Unity Catalog** para gobierno, permisos, linaje y namespaces.
+- **Declarative Automation Bundles / DABS** para definicion, validacion, despliegue y ejecucion de recursos.
+- **Databricks CLI** versionada y compatible con el bundle.
+- **Git** como fuente de verdad.
+- **CI/CD** para validacion, tests y despliegue por targets.
+- **pytest** para tests Python cuando aplique.
+- **SQL checks** o queries de validacion para reglas de datos.
+ 
+### Recommended Project Structure
+ 
+```text
+.
++-- databricks.yml
++-- resources/
+|   +-- pipelines.yml
+|   +-- jobs.yml
+|   +-- permissions.yml
++-- src/
+|   +-- <project_name>/
+|       +-- pipelines/
+|       |   +-- bronze/
+|       |   +-- silver/
+|       |   +-- gold/
+|       +-- transforms/
+|       +-- quality/
+|       +-- utils/
++-- docs/
+    +-- adr/
+    +-- runbooks/
+```
+ 
+### Bundle Targets
+ 
+Cada bundle debe soportar, como minimo:
+ 
+- **dev:** desarrollo individual o compartido, catalogo/schema aislado.
+- **staging:** validacion preproductiva con configuracion equivalente a produccion.
+- **prod:** ejecucion productiva, permisos restringidos y alertas activas.
+ 
+Configuracion por target:
+ 
+- Catalogo y schema.
+- Workspace host/profile.
+- Compute/serverless settings.
+- Permisos.
+- Parametros de pipeline.
+- Notificaciones y alertas.
+- Frecuencia de ejecucion.
+ 
+## 4. Architecture Rules
+ 
+### Bronze
+ 
+Bronze representa la verdad raw del origen.
+ 
+Debe incluir:
+ 
+- Datos en formato lo mas cercano posible al origen.
+- Metadatos de ingestion: fuente, timestamp, archivo/evento, batch id, pipeline id.
+- Estrategia de schema evolution.
+- Carga incremental cuando aplique.
+- Retencion suficiente para replay y auditoria.
+ 
+No debe incluir:
+ 
+- Reglas complejas de negocio.
+- Agregaciones.
+- Limpieza agresiva que pueda destruir fidelidad.
+ 
+### Silver
+ 
+Silver representa datos tecnicamente confiables.
+ 
+Debe incluir:
+ 
+- Casting de tipos.
+- Normalizacion de nombres y estructuras.
+- Deduplicacion.
+- Tratamiento de nulos.
+- Reglas de calidad.
+- Cuarentena de registros invalidos cuando aplique.
+- Claves tecnicas y/o naturales documentadas.
+ 
+No debe incluir:
+ 
+- Metricas finales de negocio sin contrato Gold.
+- Accesos directos de BI si el dataset no esta certificado para consumo.
+ 
+### Gold
+ 
+Gold representa productos de datos consumibles.
+ 
+Debe incluir:
+ 
+- Modelado por dominio.
+- Agregaciones, metricas y dimensiones de negocio.
+- Semantica estable para consumidores.
+- Optimizacion para consultas y dashboards.
+- Documentacion de consumidores y owner.
+ 
+No debe incluir:
+ 
+- Transformaciones raw opacas.
+- Reglas de negocio no documentadas.
+- Dependencias directas a Bronze salvo excepcion justificada.
+ 
+
+ 
+## 6. Naming Conventions
+ 
+### Catalogs And Schemas
+ 
+Patron recomendado:
+ 
+```text
+<env>_<domain>.<layer>.<entity>
+```
+ 
+Ejemplos:
+ 
+```text
+dev_sales.bronze.orders_raw
+stg_sales.silver.orders_clean
+prod_sales.gold.sales_daily_summary
+```
+ 
+Si la organizacion define catalogos por dominio y schemas por capa, se usara:
+ 
+```text
+<domain_catalog>.<bronze|silver|gold>.<entity>
+```
+ 
+### Tables
+ 
+- Bronze: `<source>_<entity>_raw`
+- Silver: `<entity>_clean`, `<entity>_validated` o `<entity>_normalized`
+- Gold: `<business_process>_<grain>_<purpose>`
+- Quarantine: `<entity>_quarantine`
+ 
+### Pipelines
+ 
+```text
+<env>-<domain>-<layer-or-product>-pipeline
+```
+ 
+### Jobs
+ 
+```text
+<env>-<domain>-<product>-job
+```
+ 
+## 7. Testing And Validation
+ 
+### Data Quality Dimensions
+ 
+Cada dataset debe evaluar, cuando aplique:
+ 
+- Completeness.
+- Uniqueness.
+- Validity.
+- Consistency.
+- Freshness.
+- Referential integrity.
+- Timeliness.
+- Volume anomalies.
+ 
+## 8. Observability And Operations
+ 
+Cada pipeline productivo debe tener:
+ 
+- Owner tecnico.
+- Owner de datos.
+- Frecuencia de ejecucion.
+- SLO de freshness.
+- Alertas de fallo.
+- Alertas de calidad critica.
+- Runbook de recuperacion.
+- Procedimiento de replay/backfill.
+- Registro de cambios relevante.
+ 
+Metricas minimas:
+ 
+- Registros leidos.
+- Registros escritos.
+- Registros rechazados.
+- Duracion.
+- Freshness.
+- Coste o compute utilizado cuando este disponible.
+ 
+## 9. Security And Compliance
+ 
+Reglas obligatorias:
+ 
+- Secretos solo via secret scopes, variables seguras o autenticacion gestionada.
+- No usar credenciales personales en CI/CD.
+- Produccion debe usar service principal o identidad gestionada.
+- Acceso a Gold por grupos de consumidores.
+- Acceso a Silver restringido a equipos tecnicos autorizados.
+- Acceso a Bronze limitado a ingenieria, auditoria o roles justificados.
+- Todo dato sensible debe clasificarse en la spec.
+- Enmascaramiento, row filters o column masks deben aplicarse cuando proceda.
+ 
+## 10. CI/CD Gates
+ 
+Una pipeline de CI/CD debe ejecutar como minimo:
+ 
+```text
+1. Static checks
+3. Data contract validation
+4. databricks bundle validate --target dev
+5. databricks bundle validate --target staging
+6. Deploy to staging
+7. Smoke/data quality checks
+8. Manual or automated approval for prod
+9. databricks bundle deploy --target prod
+```
+ 
+Produccion no puede depender de pasos manuales no versionados.
+ 
+- Ser aprobado por el owner tecnico del proyecto.
+ 
+Versioning:
+ 
+- **Major:** cambios en principios o arquitectura obligatoria.
+- **Minor:** nuevas reglas, tecnologias o gates.
+- **Patch:** aclaraciones, ejemplos o correcciones menores.

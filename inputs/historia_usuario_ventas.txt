@@ -1,0 +1,32 @@
+HISTORIA DE USUARIO: ETL JSON EN DATABRICKS CON ARQUITECTURA MEDALLION
+
+Como ingeniero de datos, quiero ingestar cada X horas archivos JSON en
+Databricks y actualizar la capa Bronze para disponer de datos recientes,
+trazables y preparados para su limpieza en Silver y explotación en Gold.
+
+CONTEXTO Cada X horas llega un archivo JSON con información de ventas a
+/mnt/raw/ventas_json/.
+
+FLUJO ETL JSON -> Bronze -> Silver -> Gold
+
+TABLAS
+
+BRONZE: bronze_ventas_raw id_venta, fecha_venta, id_producto, cantidad,
+precio_unitario, payload_json, fecha_ingesta, nombre_archivo,
+id_ejecucion.
+
+SILVER: silver_ventas id_venta, fecha_venta, id_producto, cantidad,
+precio_unitario, importe_total, fecha_actualizacion.
+
+SILVER: silver_productos id_producto, nombre_producto, categoria,
+activo, fecha_actualizacion.
+
+GOLD: gold_ventas_diarias_producto fecha_venta, id_producto,
+nombre_producto, categoria, total_unidades, total_ventas, numero_ventas.
+
+CRITERIOS DE ACEPTACION - Los nuevos JSON se cargan en Bronze. - Los
+archivos ya procesados no se reprocesan. - Los duplicados se eliminan en
+Silver. - Gold queda disponible para reporting.
+
+EJEMPLO JSON { “id_venta”: “V001”, “fecha_venta”: “2026-06-01”,
+“id_producto”: 101, “cantidad”: 2, “precio_unitario”: 19.99 }
